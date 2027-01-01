@@ -30,13 +30,9 @@ in English, Tamil, Hindi and Tanglish.
 
 ## Screenshots
 
-| Login | Home | Search |
+| Login | News search | AI chat |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/login.png" width="230" alt="Login screen"> | <img src="docs/screenshots/home.png" width="230" alt="Home screen with latest news"> | <img src="docs/screenshots/search.png" width="230" alt="Search results"> |
-
-| Saved news | AI chat | Voice assistant |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/saved.png" width="230" alt="Saved news screen"> | <img src="docs/screenshots/chat.png" width="230" alt="AI chat screen"> | <img src="docs/screenshots/voice.png" width="230" alt="Voice assistant listening"> |
+| <img src="docs/screenshots/login.png" width="230" alt="Login screen"> | <img src="docs/screenshots/search.png" width="230" alt="Cricket news in search results"> | <img src="docs/screenshots/chat.png" width="230" alt="AI chat replying in Tamil"> |
 
 ## Features
 
