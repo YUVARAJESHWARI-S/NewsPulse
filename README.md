@@ -1,7 +1,3 @@
-$p = "$HOME\AndroidStudioProjects\NewsPulse"
-$shots = "$p\docs\screenshots"
-$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-$readme = @'
 <div align="center">
 
 # NEWS PULSE
@@ -246,35 +242,3 @@ Every `/api` route needs a Firebase login token in the `Authorization` header.
 ## Created by
 
 **Pugazhenthi R** and **Yuvarajeshwari S**
-'@
-$line = & $adb devices | Select-String '^(\S+)\s+device\s*$' | Select-Object -First 1
-if (-not $line) { "EMULATOR OPEN-LA ILLA. Emulator open pannitu thirumba run pannu"; exit 1 }
-$id = $line.Matches[0].Groups[1].Value
-New-Item -ItemType Directory -Force $shots | Out-Null
-$list = @(
-  @('home', 'HOME screen open pannu, news + images theriyanum'),
-  @('search', 'Search-la cricket type panni news vara vai'),
-  @('saved', 'Rendu news-la heart click panni, SAVED screen open pannu'),
-  @('chat', 'AI CHAT open panni oru kelvi kettu reply vara vai'),
-  @('voice', 'AI Chat-la mic click pannu, Listening circle theriyanum'),
-  @('login', 'Voice close panni, Profile > Logout pannu. LOGIN screen theriyanum (email type pannaadha)')
-)
-$i = 0
-foreach ($x in $list) {
-  $i++
-  Write-Host ""
-  Write-Host "PHOTO $i / 6: $($x[1])" -ForegroundColor Cyan
-  $null = Read-Host "Ready aanadhum inga Enter press pannu"
-  & $adb -s $id shell screencap -p /sdcard/np_shot.png
-  & $adb -s $id pull /sdcard/np_shot.png "$shots\$($x[0]).png" 2>&1 | Out-Null
-  if (Test-Path "$shots\$($x[0]).png") { Write-Host "OK: $($x[0]).png" -ForegroundColor Green } else { Write-Host "PHOTO VARALA: $($x[0])" -ForegroundColor Red }
-}
-& $adb -s $id shell rm /sdcard/np_shot.png
-[IO.File]::WriteAllText("$p\README.md", $readme)
-$missing = @($list | Where-Object { -not (Test-Path "$shots\$($_[0]).png") })
-Push-Location $p
-git add README.md docs 2>$null
-git commit -q -m "Add full README with screenshots"
-Pop-Location
-if ($missing.Count -gt 0) { "README READY, aana $($missing.Count) photo varala" } else { "README READY" }
-explorer.exe $shots
