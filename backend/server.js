@@ -278,7 +278,7 @@ async function firstWorkingModel(models, run) {
 }
 
 function speakWithGemini(text) {
-    return firstWorkingModel(["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"], async (model) => {
+    return firstWorkingModel(["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"], async (model) => {
         const stream = await ai.interactions.create({
             model,
             stream: true,
@@ -311,6 +311,15 @@ function speakWithGemini(text) {
     });
 }
 
+// 6 second-la voice varala na phone voice use pannum
+function voiceWithin(promise, ms) {
+    let timer;
+    const late = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Voice too slow")), ms);
+    });
+    return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 app.post("/api/voice", express.raw({ type: "audio/wav", limit: "5mb" }), async (req, res) => {
     if (!Buffer.isBuffer(req.body) || req.body.length < 1000) {
         return res.status(400).json({ success: false, reply: "No audio received." });
@@ -321,9 +330,11 @@ app.post("/api/voice", express.raw({ type: "audio/wav", limit: "5mb" }), async (
     const send = (data) => { if (!closed) res.write(JSON.stringify(data) + "\n"); };
 
     try {
-        const output = await firstWorkingModel(["gemini-3.8-flash", "gemini-3.5-flash-lite"], async (model) => {
-            const interaction = await ai.interactions.create({
+        const started = Date.now();
+        const stream = await firstWorkingModel(["gemini-3.8-flash", "gemini-3.5-flash-lite"], (model) =>
+            ai.interactions.create({
                 model,
+                stream: true,
                 system_instruction:
                     "You are NEWS PULSE AI. Reply briefly in simple words. Reply in the same language and style the user writes in: English, Tamil, Hindi or Tanglish. Tanglish means Tamil written in English letters, so reply to Tanglish in Tanglish. NEWS PULSE was founded and developed by Pugazhenthi R and Yuvarajeshwari S. If anyone asks who is your founder, creator, developer or owner, answer: I am NEWS PULSE AI, created by Pugazhenthi R and Yuvarajeshwari S. Always mention both names and do not mention Google in that answer. Only if the user directly asks which AI model or technology you use, say that you use the Google Gemini model." +
                     " The user is speaking to you in an audio message. Detect the spoken language yourself: Tamil, English, Hindi or a mix. Tamil speakers use everyday Tamil Nadu slang mixed with English words, so understand the meaning, not only single words. Reply in the language they spoke. For voice, if they spoke Tamil or Tanglish, always reply in Tamil script, using natural everyday spoken Tamil (pechu Tamil) the way friends in Chennai talk, never formal written Tamil. Write common English words in Tamil script too. Write numbers as words. Write exactly two parts. First line: HEARD: then the exact words the user said. Next line: REPLY: then the answer in one to three short sentences, plain text without symbols. If there is no clear speech, leave both empty.",
@@ -332,30 +343,74 @@ app.post("/api/voice", express.raw({ type: "audio/wav", limit: "5mb" }), async (
                     { type: "text", text: "Listen to this audio and answer the user." }
                 ],
                 generation_config: { thinking_level: "low" }
-            }, { retries: { strategy: "none" }, maxRetries: 0 });
-            return (interaction.output_text || "").trim();
-        });
+            }, { retries: { strategy: "none" }, maxRetries: 0 })
+        );
 
         res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
-        const match = output.match(/HEARD:\s*([\s\S]*?)\s*REPLY:\s*([\s\S]*)/i);
-        const reply = (match ? match[2] : output.replace(/^HEARD:\s*/i, "")).trim();
-        if (match) send({ heard: match[1].trim() });
+        let text = "";
+        let heard = null;
+        let firstPart = "";
+        let firstVoice = null;
 
-        const heardSomething = !match || /[\p{L}\p{N}]/u.test(match[1]);
+        const startVoice = (part) => {
+            const voice = speakWithGemini(part);
+            voice.catch(() => {});
+            return voice;
+        };
+
+        for await (const event of stream) {
+            if (event.event_type === "error") throw new Error(JSON.stringify(event.error));
+            if (!event.delta || event.delta.type !== "text") continue;
+            text += event.delta.text;
+
+            if (heard === null) {
+                const match = text.match(/HEARD:\s*([\s\S]*?)\s*REPLY:\s*/i);
+                if (!match) continue;
+                heard = match[1].trim();
+                send({ heard });
+                text = text.slice(match.index + match[0].length);
+            }
+
+            // Mudhal sentence mudinjadhume voice ready panna aarambikkum
+            if (!firstVoice && /[\p{L}\p{N}]/u.test(heard)) {
+                const sentence = text.match(/^\s*[\s\S]{12,}?[.?!\u0964](?=\s)/);
+                if (sentence) {
+                    firstPart = sentence[0];
+                    firstVoice = startVoice(firstPart.trim());
+                }
+            }
+        }
+        const textTime = Date.now() - started;
+
+        const reply = text.replace(/^\s*(HEARD|REPLY):\s*/i, "").trim();
+        const heardSomething = heard === null || /[\p{L}\p{N}]/u.test(heard);
         if (reply && heardSomething) {
-            send({ say: reply });
+            const rest = firstVoice ? text.slice(firstPart.length).trim() : "";
+            const voices = [firstVoice || startVoice(reply)];
+            if (rest) voices.push(startVoice(rest));
+
             let audioSent = false;
             try {
-                const voice = await speakWithGemini(reply);
-                let chunk = voice.first;
-                while (chunk && !closed) {
-                    send({ audio: chunk });
-                    audioSent = true;
-                    chunk = await voice.nextAudio();
+                for (const pending of voices) {
+                    const voice = await voiceWithin(pending, audioSent ? 15000 : 6000);
+                    if (!audioSent) {
+                        // Letters-um voice-um onna varum
+                        send({ say: reply });
+                        audioSent = true;
+                        console.log(`Voice timing: text ${textTime} ms, voice ${Date.now() - started} ms`);
+                    }
+                    let chunk = voice.first;
+                    while (chunk && !closed) {
+                        send({ audio: chunk });
+                        chunk = await voice.nextAudio();
+                    }
                 }
             } catch (error) {
                 console.log("Voice: using phone voice -", error.message);
-                if (!audioSent) send({ phone: true });
+                if (!audioSent) {
+                    send({ say: reply });
+                    send({ phone: true });
+                }
             }
         }
         send({ done: true });
