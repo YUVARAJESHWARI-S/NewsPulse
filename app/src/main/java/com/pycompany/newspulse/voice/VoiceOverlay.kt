@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.pycompany.newspulse.network.LiveVoice
 import com.pycompany.newspulse.network.VoiceAssistant
 import kotlin.math.min
 import kotlin.math.sin
@@ -101,7 +102,7 @@ class VoiceOverlay(context: Context) : LinearLayout(context) {
             val time = SystemClock.uptimeMillis() / 1000f
             val wave = (sin(time * 3f) + 1f) / 2f
             val target = when (mode) {
-                Mode.LISTENING -> 0.12f * wave + VoiceAssistant.level
+                Mode.LISTENING -> 0.12f * wave + maxOf(VoiceAssistant.level, LiveVoice.level)
                 Mode.THINKING -> 0.15f * wave
                 Mode.SPEAKING ->
                     0.25f + 0.25f * sin(time * 9f) + 0.2f * sin(time * 14f)

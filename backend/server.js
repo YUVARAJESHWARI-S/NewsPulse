@@ -425,6 +425,9 @@ app.post("/api/voice", express.raw({ type: "audio/wav", limit: "5mb" }), async (
         }
     }
 });
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     console.log(`NEWS PULSE Backend running on port ${PORT}`);
 });
+
+// Real time voice
+require("./live").attachLive({ server, ai, checkLogin });

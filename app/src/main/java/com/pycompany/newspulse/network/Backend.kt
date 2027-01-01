@@ -13,12 +13,15 @@ object Backend {
 
     // Login panna user nu backend-kku sollum
     fun authorize(connection: HttpURLConnection) {
-        try {
-            val user = FirebaseAuth.getInstance().currentUser ?: return
-            val token = Tasks.await(user.getIdToken(false), 15, TimeUnit.SECONDS).token
-            connection.setRequestProperty("Authorization", "Bearer $token")
-        } catch (e: Exception) {
-            Log.e("Backend", "Login token failed", e)
+        token()?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+    }
+
+    fun token(): String? = try {
+        FirebaseAuth.getInstance().currentUser?.let {
+            Tasks.await(it.getIdToken(false), 15, TimeUnit.SECONDS).token
         }
+    } catch (e: Exception) {
+        Log.e("Backend", "Login token failed", e)
+        null
     }
 }
