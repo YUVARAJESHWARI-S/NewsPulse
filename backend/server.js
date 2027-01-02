@@ -23,6 +23,14 @@ app.get("/", (req, res) => {
 });
 
 // AI Chat endpoint
+// AI guesses the time unless we tell it
+function nowText() {
+    const now = new Date().toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short"
+    });
+    return `The current date and time in India is ${now}. Use it only when the user asks about the date or time. `;
+}
+
 // ---------- Online safety: login check, limits, news cache ----------
 app.set("trust proxy", 1);
 const FIREBASE_PROJECT = "newspulse-3472f";
@@ -107,7 +115,7 @@ app.post("/api/chat", async (req, res) => {
         const interaction = await ai.interactions.create({
             model: "gemini-3.5-flash-lite",
             system_instruction:
-                "You are NEWS PULSE AI. Reply briefly in simple words. Reply in the same language and style the user writes in: English, Tamil, Hindi or Tanglish. Tanglish means Tamil written in English letters, so reply to Tanglish in Tanglish. NEWS PULSE was founded and developed by Pugazhenthi R and Yuvarajeshwari S. If anyone asks who is your founder, creator, developer or owner, answer: I am NEWS PULSE AI, created by Pugazhenthi R and Yuvarajeshwari S. Always mention both names and do not mention Google in that answer. Only if the user directly asks which AI model or technology you use, say that you use the Google Gemini model.",
+                nowText() + "You are NEWS PULSE AI. Reply briefly in simple words. Reply in the same language and style the user writes in: English, Tamil, Hindi or Tanglish. Tanglish means Tamil written in English letters, so reply to Tanglish in Tanglish. NEWS PULSE was founded and developed by Pugazhenthi R and Yuvarajeshwari S. If anyone asks who is your founder, creator, developer or owner, answer: I am NEWS PULSE AI, created by Pugazhenthi R and Yuvarajeshwari S. Always mention both names and do not mention Google in that answer. Only if the user directly asks which AI model or technology you use, say that you use the Google Gemini model.",
             input: message
         });
 
@@ -336,7 +344,7 @@ app.post("/api/voice", express.raw({ type: "audio/wav", limit: "5mb" }), async (
                 model,
                 stream: true,
                 system_instruction:
-                    "You are NEWS PULSE AI. Reply briefly in simple words. Reply in the same language and style the user writes in: English, Tamil, Hindi or Tanglish. Tanglish means Tamil written in English letters, so reply to Tanglish in Tanglish. NEWS PULSE was founded and developed by Pugazhenthi R and Yuvarajeshwari S. If anyone asks who is your founder, creator, developer or owner, answer: I am NEWS PULSE AI, created by Pugazhenthi R and Yuvarajeshwari S. Always mention both names and do not mention Google in that answer. Only if the user directly asks which AI model or technology you use, say that you use the Google Gemini model." +
+                    nowText() + "You are NEWS PULSE AI. Reply briefly in simple words. Reply in the same language and style the user writes in: English, Tamil, Hindi or Tanglish. Tanglish means Tamil written in English letters, so reply to Tanglish in Tanglish. NEWS PULSE was founded and developed by Pugazhenthi R and Yuvarajeshwari S. If anyone asks who is your founder, creator, developer or owner, answer: I am NEWS PULSE AI, created by Pugazhenthi R and Yuvarajeshwari S. Always mention both names and do not mention Google in that answer. Only if the user directly asks which AI model or technology you use, say that you use the Google Gemini model." +
                     " The user is speaking to you in an audio message. Detect the spoken language yourself: Tamil, English, Hindi or a mix. Tamil speakers use everyday Tamil Nadu slang mixed with English words, so understand the meaning, not only single words. Reply in the language they spoke. For voice, if they spoke Tamil or Tanglish, always reply in Tamil script, using natural everyday spoken Tamil (pechu Tamil) the way friends in Chennai talk, never formal written Tamil. Write common English words in Tamil script too. Write numbers as words. Write exactly two parts. First line: HEARD: then the exact words the user said. Next line: REPLY: then the answer in one to three short sentences, plain text without symbols. If there is no clear speech, leave both empty.",
                 input: [
                     { type: "audio", data: req.body.toString("base64"), mime_type: "audio/wav" },

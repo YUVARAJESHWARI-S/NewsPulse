@@ -27,9 +27,9 @@ object VoiceAssistant {
     private const val VOICE_URL = Backend.URL + "/api/voice"
     private const val SAMPLE_RATE = 16000
     private const val VOICE_RATE = 24000
-    private const val MAX_SECONDS = 20.0
-    private const val WAIT_FOR_SPEECH_SECONDS = 9.0
-    private const val SILENCE_SECONDS = 1.2
+    private const val MAX_SECONDS = 45.0
+    private const val WAIT_FOR_SPEECH_SECONDS = 15.0
+    private const val SILENCE_SECONDS = 2.2
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -239,7 +239,7 @@ object VoiceAssistant {
                 quietest = min(quietest, max(volume, 60.0))
 
                 // Room sound-a vida konjam sathama irundha pechu
-                if (volume > (quietest * 2.2).coerceIn(150.0, 1500.0)) {
+                if (volume > (quietest * 1.7).coerceIn(120.0, 900.0)) {
                     voiced += duration
                     silence = 0.0
                 } else {

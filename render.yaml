@@ -1,0 +1,16 @@
+# Render settings: on Render choose New > Blueprint and pick this repository
+services:
+  - type: web
+    name: newspulse-backend
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GNEWS_API_KEY
+        sync: false
