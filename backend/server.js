@@ -1,6 +1,7 @@
 
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 require("dotenv").config();
 const { GoogleGenAI } = require("@google/genai");
 
@@ -14,8 +15,20 @@ const ai = new GoogleGenAI({
 app.use(cors());
 app.use(express.json());
 
+// Website: public folder-la irukku. Same link-la open aagum
+app.use(express.static(path.join(__dirname, "public")));
+
+// Website-kku theva padura public settings (secret keys illa)
+app.get("/web-config", (req, res) => {
+    res.json({
+        firebaseKey: process.env.FIREBASE_WEB_KEY || null,
+        project: FIREBASE_PROJECT,
+        apk: process.env.APK_URL || null
+    });
+});
+
 // Backend health check
-app.get("/", (req, res) => {
+app.get("/health", (req, res) => {
     res.json({
         success: true,
         message: "NEWS PULSE Backend is running!"
@@ -51,7 +64,11 @@ async function checkLogin(token) {
     return payload.sub;
 }
 
+// Login illama top headlines mattum paakalam. Cache irukkuradhala GNews limit theerathu
+const GUEST_NEWS = "/api/news?category=general";
+
 app.use("/api", async (req, res, next) => {
+    if (req.method === "GET" && req.originalUrl === GUEST_NEWS) return next();
     const token = (req.headers.authorization || "").replace(/^Bearer /, "");
     try {
         req.userId = await checkLogin(token);
