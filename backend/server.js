@@ -319,7 +319,7 @@ function speakWithGemini(text) {
     });
 }
 
-// 6 second-la voice varala na phone voice use pannum
+// 3 second-la voice varala na phone voice use pannum
 function voiceWithin(promise, ms) {
     let timer;
     const late = new Promise((_, reject) => {
@@ -339,7 +339,7 @@ app.post("/api/voice", express.raw({ type: "audio/wav", limit: "5mb" }), async (
 
     try {
         const started = Date.now();
-        const stream = await firstWorkingModel(["gemini-3.8-flash", "gemini-3.5-flash-lite"], (model) =>
+        const stream = await firstWorkingModel(["gemini-3.5-flash-lite", "gemini-3.8-flash"], (model) =>
             ai.interactions.create({
                 model,
                 stream: true,
@@ -400,7 +400,7 @@ app.post("/api/voice", express.raw({ type: "audio/wav", limit: "5mb" }), async (
             let audioSent = false;
             try {
                 for (const pending of voices) {
-                    const voice = await voiceWithin(pending, audioSent ? 15000 : 6000);
+                    const voice = await voiceWithin(pending, audioSent ? 15000 : 3000);
                     if (!audioSent) {
                         // Letters-um voice-um onna varum
                         send({ say: reply });
@@ -433,6 +433,9 @@ app.post("/api/voice", express.raw({ type: "audio/wav", limit: "5mb" }), async (
         }
     }
 });
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     console.log(`NEWS PULSE Backend running on port ${PORT}`);
 });
+
+// Real time voice
+require("./live").attachLive({ server, ai, checkLogin });

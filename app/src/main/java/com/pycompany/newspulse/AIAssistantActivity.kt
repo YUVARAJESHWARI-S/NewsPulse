@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.pycompany.newspulse.network.LiveVoice
 import com.pycompany.newspulse.network.NewsPulseApi
 import com.pycompany.newspulse.network.VoiceAssistant
 import com.pycompany.newspulse.voice.VoiceOverlay
@@ -39,6 +40,8 @@ class AIAssistantActivity : AppCompatActivity() {
     private var statusView: TextView? = null
 
     private var voiceOpen = false
+    private var live = false
+    private var heardView: TextView? = null
     private var firstTurn = true
     private var unclearCount = 0
     private var replyView: TextView? = null
@@ -158,12 +161,14 @@ class AIAssistantActivity : AppCompatActivity() {
         firstTurn = true
         unclearCount = 0
         voiceOverlay.visibility = View.VISIBLE
-        listen()
+        startLive()
     }
 
     private fun closeVoice() {
         voiceOpen = false
+        live = false
         turn++
+        LiveVoice.cancel()
         VoiceAssistant.cancel()
         textToSpeech?.stop()
         voiceOverlay.visibility = View.GONE
@@ -171,10 +176,68 @@ class AIAssistantActivity : AppCompatActivity() {
 
     private fun onOrbClick() {
         when (voiceOverlay.mode) {
-            VoiceOverlay.Mode.LISTENING -> VoiceAssistant.stop()
-            VoiceOverlay.Mode.SPEAKING -> listen()
+            VoiceOverlay.Mode.LISTENING -> if (live) LiveVoice.sendNow() else VoiceAssistant.stop()
+            VoiceOverlay.Mode.SPEAKING -> if (live) LiveVoice.interrupt() else listen()
             VoiceOverlay.Mode.THINKING -> Unit
         }
+    }
+
+    // Real time voice. If it is not available, the older voice chat takes over.
+    private fun startLive() {
+        textToSpeech?.stop()
+        heardView = null
+        replyView = null
+        live = true
+        voiceOverlay.show(VoiceOverlay.Mode.THINKING, "Connecting...")
+
+        LiveVoice.start(object : LiveVoice.Listener {
+            override fun onReady() {
+                voiceOverlay.show(VoiceOverlay.Mode.LISTENING, "Speak in any language")
+            }
+
+            override fun onHeard(text: String) {
+                val current = heardView
+                if (current != null) {
+                    current.append(text)
+                } else if (text.isNotBlank()) {
+                    val added = addMessage(text.trimStart(), true)
+                    heardView = added
+                    // Your words can arrive after the reply has started
+                    replyView?.let {
+                        chatContainer.removeView(added)
+                        chatContainer.addView(added, chatContainer.indexOfChild(it))
+                    }
+                }
+            }
+
+            override fun onSay(text: String) {
+                val current = replyView
+                if (current != null) {
+                    current.append(text)
+                    chatScrollView.post { chatScrollView.fullScroll(View.FOCUS_DOWN) }
+                } else if (text.isNotBlank()) {
+                    replyView = addMessage(text.trimStart(), false)
+                }
+                if (voiceOverlay.mode == VoiceOverlay.Mode.SPEAKING) showReply()
+            }
+
+            override fun onSpeaking() = showReply()
+
+            override fun onTurnDone() {
+                heardView = null
+                replyView = null
+                voiceOverlay.show(VoiceOverlay.Mode.LISTENING, "Speak in any language")
+            }
+
+            override fun onEnded(wasReady: Boolean) {
+                live = false
+                if (wasReady) closeVoice() else listen()
+            }
+        })
+    }
+
+    private fun showReply() {
+        voiceOverlay.show(VoiceOverlay.Mode.SPEAKING, replyView?.text ?: "")
     }
 
     private fun listen(caption: String = "Speak in any language") {
@@ -344,6 +407,7 @@ class AIAssistantActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        LiveVoice.cancel()
         VoiceAssistant.cancel()
         textToSpeech?.shutdown()
         super.onDestroy()
